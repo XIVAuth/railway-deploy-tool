@@ -1,6 +1,7 @@
 import * as core from "@actions/core";
 import {
   RailwayClient,
+  projectToken as getProjectToken,
   serviceInstanceDeployV2,
   deployment,
 } from "@crisog/railway-sdk";
@@ -55,45 +56,41 @@ async function pollForResult(
 async function run(): Promise<void> {
   const token = core.getInput("railway_token", { required: true });
   const serviceId = core.getInput("service_id", { required: true });
-  const envId = core.getInput("environment_id", { required: true });
   const commitSha = core.getInput("commit_sha", { required: true });
   const shouldWait = core.getInput("wait_for_deploy") !== "false";
 
   const ghRepo = process.env.GITHUB_REPOSITORY ?? "";
 
+  const client = new RailwayClient({ token, tokenType: "project" });
+
+  // Resolve environment + project from the token itself.
+  const tokenInfoResult = await getProjectToken(client);
+  if (tokenInfoResult.isErr()) throw tokenInfoResult.error;
+
+  const { environmentId, projectId } = tokenInfoResult.value.projectToken;
+
   core.info(
-    `Deploying commit ${commitSha} to service ${serviceId} / env ${envId}`,
+    `Deploying commit ${commitSha} to service ${serviceId} / env ${environmentId}`,
   );
 
-  const client = new RailwayClient({ token });
-
-  let projectId: string | null = null;
+  // Sanity check: confirm the service is connected to this repo.
   let serviceRepo: string | null = null;
 
   try {
     const result = await client.request<{
       serviceInstance: { source?: { repo?: string } | null };
-      service: { projectId: string };
     }>({
       query: `
-  query GetServiceSource($serviceId: String!, $environmentId: String!) {
-    serviceInstance(serviceId: $serviceId, environmentId: $environmentId) {
-      source {
-        repo
-      }
-    }
-    service(id: $serviceId) {
-      projectId
-    }
-  }`,
-      variables: { serviceId, environmentId: envId },
+        query GetServiceSource($serviceId: String!, $environmentId: String!) {
+          serviceInstance(serviceId: $serviceId, environmentId: $environmentId) {
+            source { repo }
+          }
+        }`,
+      variables: { serviceId, environmentId },
     });
 
-    if (result.isErr()) {
-      throw result.error;
-    }
+    if (result.isErr()) throw result.error;
 
-    projectId = result.value.service.projectId;
     serviceRepo = result.value.serviceInstance.source?.repo ?? null;
   } catch (err) {
     core.warning(`Service instance lookup failed, skipping repo check: ${err}`);
@@ -109,7 +106,7 @@ async function run(): Promise<void> {
 
   core.info("Calling serviceInstanceDeployV2...");
   const deployResult = await serviceInstanceDeployV2(client, {
-    variables: { serviceId, environmentId: envId, commitSha },
+    variables: { serviceId, environmentId, commitSha },
   });
 
   if (deployResult.isErr()) throw deployResult.error;
@@ -117,10 +114,9 @@ async function run(): Promise<void> {
   const deploymentId = deployResult.value.serviceInstanceDeployV2;
   core.setOutput("deployment_id", deploymentId);
 
-  const logsUrl = projectId
-    ? `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
-      `?environmentId=${envId}&deploymentId=${deploymentId}`
-    : `${RAILWAY_DASHBOARD}/dashboard`;
+  const logsUrl =
+    `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
+    `?environmentId=${environmentId}&deploymentId=${deploymentId}`;
 
   core.info(`Deployment triggered: ${deploymentId}`);
   core.info(`Logs: ${logsUrl}`);

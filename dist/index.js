@@ -43920,9 +43920,86 @@ const DeploymentDocument = {
 		}
 	}]
 };
+const ProjectTokenDocument = {
+	"kind": "Document",
+	"definitions": [{
+		"kind": "OperationDefinition",
+		"operation": "query",
+		"name": {
+			"kind": "Name",
+			"value": "projectToken"
+		},
+		"selectionSet": {
+			"kind": "SelectionSet",
+			"selections": [{
+				"kind": "Field",
+				"name": {
+					"kind": "Name",
+					"value": "projectToken"
+				},
+				"selectionSet": {
+					"kind": "SelectionSet",
+					"selections": [
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "__typename"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "createdAt"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "displayToken"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "environmentId"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "id"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "name"
+							}
+						},
+						{
+							"kind": "Field",
+							"name": {
+								"kind": "Name",
+								"value": "projectId"
+							}
+						}
+					]
+				}
+			}]
+		}
+	}]
+};
 
 /** Find a single deployment */
 const deployment = (client, request) => client.requestDocument(DeploymentDocument, request.variables, request?.options);
+/** Get a single project token by the value in the header */
+const projectToken = (client, request) => client.requestDocument(ProjectTokenDocument, void 0, request?.options);
 /** Deploy a service instance. Returns a deployment ID */
 const serviceInstanceDeployV2 = (client, request) => client.requestDocument(ServiceInstanceDeployV2Document, request.variables, request?.options);
 
@@ -43960,33 +44037,30 @@ async function pollForResult(deploymentId, client, onStatus, intervalMs = 5_000,
 async function run() {
     const token = getInput("railway_token", { required: true });
     const serviceId = getInput("service_id", { required: true });
-    const envId = getInput("environment_id", { required: true });
     const commitSha = getInput("commit_sha", { required: true });
     const shouldWait = getInput("wait_for_deploy") !== "false";
     const ghRepo = process.env.GITHUB_REPOSITORY ?? "";
-    info(`Deploying commit ${commitSha} to service ${serviceId} / env ${envId}`);
-    const client = new RailwayClient({ token });
-    let projectId = null;
+    const client = new RailwayClient({ token, tokenType: "project" });
+    // Resolve environment + project from the token itself.
+    const tokenInfoResult = await projectToken(client);
+    if (tokenInfoResult.isErr())
+        throw tokenInfoResult.error;
+    const { environmentId, projectId } = tokenInfoResult.value.projectToken;
+    info(`Deploying commit ${commitSha} to service ${serviceId} / env ${environmentId}`);
+    // Sanity check: confirm the service is connected to this repo.
     let serviceRepo = null;
     try {
         const result = await client.request({
             query: `
-  query GetServiceSource($serviceId: String!, $environmentId: String!) {
-    serviceInstance(serviceId: $serviceId, environmentId: $environmentId) {
-      source {
-        repo
-      }
-    }
-    service(id: $serviceId) {
-      projectId
-    }
-  }`,
-            variables: { serviceId, environmentId: envId },
+        query GetServiceSource($serviceId: String!, $environmentId: String!) {
+          serviceInstance(serviceId: $serviceId, environmentId: $environmentId) {
+            source { repo }
+          }
+        }`,
+            variables: { serviceId, environmentId },
         });
-        if (result.isErr()) {
+        if (result.isErr())
             throw result.error;
-        }
-        projectId = result.value.service.projectId;
         serviceRepo = result.value.serviceInstance.source?.repo ?? null;
     }
     catch (err) {
@@ -43999,16 +44073,14 @@ async function run() {
     }
     info("Calling serviceInstanceDeployV2...");
     const deployResult = await serviceInstanceDeployV2(client, {
-        variables: { serviceId, environmentId: envId, commitSha },
+        variables: { serviceId, environmentId, commitSha },
     });
     if (deployResult.isErr())
         throw deployResult.error;
     const deploymentId = deployResult.value.serviceInstanceDeployV2;
     setOutput("deployment_id", deploymentId);
-    const logsUrl = projectId
-        ? `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
-            `?environmentId=${envId}&deploymentId=${deploymentId}`
-        : `${RAILWAY_DASHBOARD}/dashboard`;
+    const logsUrl = `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
+        `?environmentId=${environmentId}&deploymentId=${deploymentId}`;
     info(`Deployment triggered: ${deploymentId}`);
     info(`Logs: ${logsUrl}`);
     if (!shouldWait) {

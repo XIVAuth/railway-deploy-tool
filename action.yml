@@ -5,13 +5,10 @@ description: >
 
 inputs:
   railway_token:
-    description: Railway project or account API token
+    description: A Railway API token scoped to a specific project/env.
     required: true
   service_id:
     description: Railway service ID
-    required: true
-  environment_id:
-    description: Railway environment ID
     required: true
   commit_sha:
     description: Commit SHA to deploy (defaults to the SHA that triggered this run)

@@ -11,9 +11,8 @@ steps:
     id: deploy
     uses: xivauth/railway-deploy-tool@main
     with:
-      railway_token: ${{ secrets.RAILWAY_TOKEN }}
+      railway_token: ${{ secrets.RAILWAY_TOKEN }}  # must be project-scoped token
       service_id: ${{ vars.RAILWAY_SERVICE_ID }}
-      environment_id: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
       commit_sha: ${{ github.sha }}  # Optional, defaults to the current commit
       wait_for_deploy: true          # Optional, defaults to true
 
@@ -21,5 +20,5 @@ steps:
     run: |
       echo "Deployment ID: ${{ steps.railway.outputs.deployment_id }}"                                                                                                                   
       echo "Status:        ${{ steps.railway.outputs.deployment_status }}"                                                                                                               
-      echo "Succeeded:     ${{ steps.railway.outputs.deployment_succeeded }}" 
+      echo "Succeeded:     ${{ steps.railway.outputs.deployment_succeeded }}"
 ```
