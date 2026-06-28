@@ -4,30 +4,30 @@ description: >
   to finish before completing. Intended for CI/CD pipelines where a developer wants Railway to own the build.
 
 inputs:
-  railway-token:
+  railway_token:
     description: Railway project or account API token
     required: true
-  service-id:
+  service_id:
     description: Railway service ID
     required: true
-  environment-id:
+  environment_id:
     description: Railway environment ID
     required: true
-  commit-sha:
+  commit_sha:
     description: Commit SHA to deploy (defaults to the SHA that triggered this run)
     required: false
     default: ${{ github.sha }}
-  wait-for-deploy:
+  wait_for_deploy:
     description: Block until the deployment completes with either a success or failure status.
     required: false
     default: "true"
 
 outputs:
-  deployment-id:
+  deployment_id:
     description: The Deployment ID created.
-  deployment-status:
+  deployment_status:
     description: The end result of this deployment.
-  deployment-succeeded:
+  deployment_succeeded:
     description: A boolean indicating if the deployment actually succeeded.
 
 runs:

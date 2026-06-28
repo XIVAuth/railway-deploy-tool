@@ -43958,11 +43958,11 @@ async function pollForResult(deploymentId, client, onStatus, intervalMs = 5_000,
         `Last known status: ${lastStatus ?? "unknown"}`);
 }
 async function run() {
-    const token = getInput("railway-token", { required: true });
-    const serviceId = getInput("service-id", { required: true });
-    const envId = getInput("environment-id", { required: true });
-    const commitSha = getInput("commit-sha", { required: true });
-    const shouldWait = getInput("wait-for-deploy") !== "false";
+    const token = getInput("railway_token", { required: true });
+    const serviceId = getInput("service_id", { required: true });
+    const envId = getInput("environment_id", { required: true });
+    const commitSha = getInput("commit_sha", { required: true });
+    const shouldWait = getInput("wait_for_deploy") !== "false";
     const ghRepo = process.env.GITHUB_REPOSITORY ?? "";
     info(`Deploying commit ${commitSha} to service ${serviceId} / env ${envId}`);
     const client = new RailwayClient({ token });
@@ -44004,7 +44004,7 @@ async function run() {
     if (deployResult.isErr())
         throw deployResult.error;
     const deploymentId = deployResult.value.serviceInstanceDeployV2;
-    setOutput("deployment-id", deploymentId);
+    setOutput("deployment_id", deploymentId);
     const logsUrl = projectId
         ? `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
             `?environmentId=${envId}&deploymentId=${deploymentId}`
@@ -44013,12 +44013,13 @@ async function run() {
     info(`Logs: ${logsUrl}`);
     if (!shouldWait) {
         info("Not waiting for deployment to finish. Good luck!");
+        setOutput("deployment_succeeded", false);
         return;
     }
     info("Waiting for deployment to reach a terminal state...");
     const pollResult = await pollForResult(deploymentId, client, (s) => info(`  Deployment status: ${s}`));
-    setOutput("deployment-status", pollResult.status);
-    setOutput("deployment-succeeded", pollResult.status === "SUCCESS");
+    setOutput("deployment_status", pollResult.status);
+    setOutput("deployment_succeeded", pollResult.status === "SUCCESS");
     if (pollResult.status === "SUCCESS") {
         info("Deployment succeeded!");
         if (pollResult.url ?? pollResult.staticUrl) {

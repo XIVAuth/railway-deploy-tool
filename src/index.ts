@@ -53,11 +53,11 @@ async function pollForResult(
 }
 
 async function run(): Promise<void> {
-  const token = core.getInput("railway-token", { required: true });
-  const serviceId = core.getInput("service-id", { required: true });
-  const envId = core.getInput("environment-id", { required: true });
-  const commitSha = core.getInput("commit-sha", { required: true });
-  const shouldWait = core.getInput("wait-for-deploy") !== "false";
+  const token = core.getInput("railway_token", { required: true });
+  const serviceId = core.getInput("service_id", { required: true });
+  const envId = core.getInput("environment_id", { required: true });
+  const commitSha = core.getInput("commit_sha", { required: true });
+  const shouldWait = core.getInput("wait_for_deploy") !== "false";
 
   const ghRepo = process.env.GITHUB_REPOSITORY ?? "";
 
@@ -115,7 +115,7 @@ async function run(): Promise<void> {
   if (deployResult.isErr()) throw deployResult.error;
 
   const deploymentId = deployResult.value.serviceInstanceDeployV2;
-  core.setOutput("deployment-id", deploymentId);
+  core.setOutput("deployment_id", deploymentId);
 
   const logsUrl = projectId
     ? `${RAILWAY_DASHBOARD}/project/${projectId}/service/${serviceId}` +
@@ -127,6 +127,7 @@ async function run(): Promise<void> {
 
   if (!shouldWait) {
     core.info("Not waiting for deployment to finish. Good luck!");
+    core.setOutput("deployment_succeeded", false);
     return;
   }
 
@@ -136,8 +137,8 @@ async function run(): Promise<void> {
     core.info(`  Deployment status: ${s}`),
   );
 
-  core.setOutput("deployment-status", pollResult.status);
-  core.setOutput("deployment-succeeded", pollResult.status === "SUCCESS");
+  core.setOutput("deployment_status", pollResult.status);
+  core.setOutput("deployment_succeeded", pollResult.status === "SUCCESS");
 
   if (pollResult.status === "SUCCESS") {
     core.info("Deployment succeeded!");
