@@ -20,13 +20,15 @@ inputs:
   wait-for-deploy:
     description: Block until the deployment completes with either a success or failure status.
     required: false
-    default: 'true'
+    default: "true"
 
 outputs:
   deployment-id:
     description: The Deployment ID created.
   deployment-status:
     description: The end result of this deployment.
+  deployment-succeeded:
+    description: A boolean indicating if the deployment actually succeeded.
 
 runs:
   using: node24
