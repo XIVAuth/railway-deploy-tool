@@ -1,0 +1,33 @@
+name: Deploy to Railway
+description: >
+  Deploy the specified commit SHA to Railway via the Railway API, and optionally wait for the deployment
+  to finish before completing. Intended for CI/CD pipelines where a developer wants Railway to own the build.
+
+inputs:
+  railway-token:
+    description: Railway project or account API token
+    required: true
+  service-id:
+    description: Railway service ID
+    required: true
+  environment-id:
+    description: Railway environment ID
+    required: true
+  commit-sha:
+    description: Commit SHA to deploy (defaults to the SHA that triggered this run)
+    required: false
+    default: ${{ github.sha }}
+  wait-for-deploy:
+    description: Block until the deployment completes with either a success or failure status.
+    required: false
+    default: 'true'
+
+outputs:
+  deployment-id:
+    description: The Deployment ID created.
+  deployment-status:
+    description: The end result of this deployment.
+
+runs:
+  using: node24
+  main: dist/index.js
